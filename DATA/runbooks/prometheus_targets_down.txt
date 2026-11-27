@@ -1,0 +1,24 @@
+RUNBOOK: Prometheus targets down or missing
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+WHERE TO LOOK
+The Status > Targets page (or /api/v1/targets) shows each target's health, last scrape time and last error. The query up == 0 lists targets that failed their last scrape; up is 1 for a successful scrape.
+
+COMMON LAST ERRORS
+- "connection refused": the exporter is not running or listens on another port or interface.
+- "context deadline exceeded": the scrape took longer than scrape_timeout (default 10 s) or the network drops packets. scrape_timeout must not be larger than scrape_interval.
+- "server returned HTTP status 401" or 403: the target needs authentication; configure authorization or basic_auth in the scrape config.
+- "x509: certificate signed by unknown authority": set tls_config.ca_file or fix the certificate.
+- "no such host": DNS failure for the target name.
+
+TARGET NOT LISTED AT ALL
+Check relabel_configs: a keep or drop rule may remove the target. With Kubernetes service discovery, verify the label matches, the pod exposes the port, and the prometheus.io/scrape annotation is set if your config relies on it. With the Prometheus Operator, the ServiceMonitor or PodMonitor labels must match the serviceMonitorSelector of the Prometheus resource, and the namespace selector must include the target namespace.
+
+CONFIG CHANGES
+promtool check config prometheus.yml validates the file. Reload with a SIGHUP or POST /-/reload when --web.enable-lifecycle is enabled.
+
+SERIES MISSING OR TOO MANY
+If a target is up but a metric is missing, check metric_relabel_configs and sample_limit. Very high label cardinality (user IDs, request IDs as labels) increases memory and slows queries.
+
+STORAGE
+If Prometheus restarts in a loop with out-of-memory kills, reduce cardinality or raise the memory limit. Retention is set with --storage.tsdb.retention.time (default 15d).

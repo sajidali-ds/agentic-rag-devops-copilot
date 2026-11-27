@@ -1,0 +1,26 @@
+RUNBOOK: PersistentVolumeClaim Pending and volume mount failures
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+SYMPTOMS
+A PVC stays Pending, or a pod is stuck in ContainerCreating with events FailedMount or "Multi-Attach error for volume".
+
+PVC PENDING
+- kubectl describe pvc <pvc> -n <ns> shows the reason in Events.
+- No StorageClass: if storageClassName is omitted and the cluster has no default StorageClass, the PVC stays Pending. kubectl get storageclass marks the default with "(default)".
+- volumeBindingMode WaitForFirstConsumer: the PVC intentionally stays Pending until a pod that uses it is scheduled. This is normal.
+- Provisioner not running or quota exceeded: check the CSI controller pods in kube-system and the cloud provider limits.
+- Static PV mismatch: the requested size, accessModes or storageClassName match no available PV.
+
+MULTI-ATTACH ERROR
+A ReadWriteOnce (RWO) volume can be mounted read-write by one node at a time. During a rolling update the new pod may be scheduled on a different node while the old pod still holds the volume, producing "Multi-Attach error". Fixes: use strategy Recreate for single-replica stateful apps, schedule the pods on the same node, use ReadWriteMany storage if the workload needs it, or use a StatefulSet.
+
+MOUNT FAILURES
+- "MountVolume.SetUp failed ... not found": the referenced Secret, ConfigMap or PVC does not exist in the pod's namespace.
+- "timed out waiting for the condition": the CSI node plugin or the cloud attach operation is slow or failing; check the CSI node pod logs.
+- Permission denied inside the container: set securityContext.fsGroup so the volume is group-writable.
+
+ZONE PROBLEMS
+A volume in one availability zone cannot be attached to a node in another zone ("volume node affinity conflict"). Use WaitForFirstConsumer so the volume is created in the zone where the pod is scheduled.
+
+DELETING
+A PVC that a pod still uses stays Terminating because of the kubernetes.io/pvc-protection finalizer; stop the pods first. The PV reclaim policy (Delete or Retain) decides what happens to the data when the PVC is deleted.

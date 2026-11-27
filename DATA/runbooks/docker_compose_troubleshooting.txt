@@ -1,0 +1,23 @@
+RUNBOOK: Docker Compose problems
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+VALIDATE
+docker compose config prints the merged, interpolated configuration and reports YAML or variable errors. docker compose ps and docker compose logs -f <service> show state and output. docker compose up --build rebuilds changed images.
+
+START ORDER
+depends_on only controls start order; by default it does not wait until the dependency is ready, so an app may start before the database accepts connections. Add a healthcheck to the dependency and use depends_on with condition: service_healthy, or make the app retry its connection.
+
+HEALTHCHECK
+Define test, interval, timeout, retries and start_period. docker compose ps shows "healthy" or "unhealthy". The health check command must exist inside the image (for example curl or pg_isready).
+
+ENVIRONMENT VARIABLES
+Precedence from highest to lowest: values set with docker compose run -e, the environment section, env_file entries, then the Dockerfile ENV. Variables from the shell and from the .env file next to the compose file are used for ${VAR} substitution in the YAML. A missing variable becomes an empty string with a warning.
+
+VOLUMES AND PERMISSIONS
+Bind mounts use the host file ownership, so a container running as a non-root user may get "permission denied". Named volumes are not removed by docker compose down; add -v to remove them, which is destructive.
+
+PORTS
+ports publishes to the host; expose only makes a port available to other services on the network. Services reach each other by service name and container port, not by the published host port.
+
+STALE STATE
+docker compose down removes containers and networks; docker compose up -d --force-recreate recreates containers even if the configuration did not change.

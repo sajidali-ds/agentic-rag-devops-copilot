@@ -1,0 +1,20 @@
+RUNBOOK: High CPU and high load average
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+LOAD AVERAGE
+uptime shows the load average for 1, 5 and 15 minutes. On Linux it counts processes that are runnable plus those in uninterruptible sleep (state D, usually waiting for disk or NFS). Compare it with the number of CPUs from nproc: a load around the CPU count means the CPUs are fully used, a much higher load means queuing.
+
+FIND THE CAUSE
+- top or htop sorted by CPU (press P); the top header shows us (user), sy (system), wa (iowait) and st (steal).
+- High wa with high load and low CPU: the system is waiting on disk. Check iostat -x 1 and processes in state D with ps -eo state,pid,cmd | awk '$1=="D"'.
+- High sy: heavy system calls, network interrupts or context switching. Check vmstat 1 (columns cs, in) and pidstat -w 1.
+- High st: the hypervisor is taking CPU from the VM (noisy neighbour); resize or move the VM.
+
+PER PROCESS
+pidstat -u 1 5 shows CPU per process over time. top -H -p <pid> shows per-thread usage. A single thread at 100 percent means a single-threaded bottleneck.
+
+CONTAINERS
+In Kubernetes a CPU limit causes throttling instead of killing. Check the container_cpu_cfs_throttled_periods_total metric in Prometheus or kubectl top. Throttling raises latency while the CPU usage looks low.
+
+RUNAWAY PROCESS
+Capture evidence first (top -b -n1, a stack or a profile) before killing. Use kill -TERM before kill -9. Killing a process changes state and needs care.

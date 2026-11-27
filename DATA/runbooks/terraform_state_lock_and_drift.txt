@@ -1,0 +1,20 @@
+RUNBOOK: Terraform state lock errors, drift and state recovery
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+STATE LOCK ERROR
+"Error acquiring the state lock" with a lock ID means another run holds the lock or a previous run crashed. First check that no pipeline or colleague is applying. If the lock is stale, terraform force-unlock <LOCK_ID> removes it. This is dangerous if a run is really still active, because two applies can corrupt state. With an S3 backend the lock is in a DynamoDB table (dynamodb_table) and newer versions can use use_lockfile; a lock entry may need manual removal when force-unlock fails.
+
+DRIFT
+Drift is a difference between real infrastructure and state. terraform plan -refresh-only shows the drift without proposing changes; terraform apply -refresh-only accepts it into state. A normal plan then shows what Terraform would change to reconcile the configuration. Avoid manual console changes, or import them into code.
+
+IMPORT AND MOVE
+terraform import <address> <id> attaches an existing resource to state; the configuration block must exist. Import blocks (Terraform 1.5+) allow the same in code with terraform plan -generate-config-out. terraform state mv renames an address and moved {} blocks refactor safely without destroying. terraform state rm stops managing a resource without deleting it.
+
+STATE PROBLEMS
+- Never edit the state file by hand; use terraform state commands.
+- "Backend configuration changed": run terraform init -reconfigure or -migrate-state.
+- Remote state should be versioned (S3 versioning) so a bad state can be restored.
+- Secrets appear in plain text in state, so encrypt the bucket and restrict access.
+
+INSPECTING
+terraform state list lists resources, terraform state show <address> shows one, and terraform show prints the whole state.

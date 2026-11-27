@@ -1,0 +1,20 @@
+RUNBOOK: Linux memory pressure, OOM killer and swap
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+READ free CORRECTLY
+free -h shows total, used, free, buff/cache and available. "available" estimates the memory usable by new programs without swapping and is the number to watch. Low "free" with high buff/cache is normal because Linux uses spare memory as page cache.
+
+OOM KILLER EVIDENCE
+dmesg -T | grep -i -E "out of memory|killed process" or journalctl -k | grep -i oom shows "Out of memory: Killed process <pid> (<name>)" with memory statistics. The kernel picks victims by oom_score; /proc/<pid>/oom_score_adj (-1000 to 1000) biases it, and -1000 disables killing that process.
+
+SWAP
+swapon --show and vmstat 1 (columns si and so) show swap activity. Constant swap-in and swap-out means thrashing and very slow performance. vm.swappiness defaults to 60; lower values prefer keeping anonymous memory in RAM. Check it with sysctl vm.swappiness.
+
+WHO USES MEMORY
+ps aux --sort=-rss | head shows the top RSS consumers; smem or VmRSS in /proc/<pid>/status give more detail. Steady growth over time points to a leak.
+
+CGROUPS
+Services and containers can hit their own cgroup limit before the host is short of memory. On cgroup v2, memory.max and memory.events (including the oom_kill counter) under /sys/fs/cgroup/<path>/ show the limit and kills. systemd services can set MemoryMax=.
+
+FIXES
+Fix the leak or raise limits, add RAM, reduce cache sizes or concurrency, and avoid disabling the OOM killer. Adding swap only buys time.

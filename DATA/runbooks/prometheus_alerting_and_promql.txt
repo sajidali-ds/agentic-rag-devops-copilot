@@ -1,0 +1,22 @@
+RUNBOOK: Prometheus alerts not firing, PromQL pitfalls and Alertmanager routing
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+ALERT LIFECYCLE
+An alert is inactive, then pending while the expression is true but the "for:" duration has not elapsed, then firing. Prometheus sends firing alerts to Alertmanager, which groups, deduplicates, silences and routes them.
+
+ALERT NOT FIRING
+Run the expression in the Prometheus UI first. If it returns nothing the condition is false. Check the Alerts page for the state, confirm the rule file is loaded under Status > Rules, and that the evaluation_interval allows the for: window to be reached. promtool check rules rules.yml validates syntax.
+
+ALERT FIRING BUT NO NOTIFICATION
+Check that Prometheus lists the Alertmanager under Status > Runtime & Build Information (alertmanagers), that the route in alertmanager.yml matches the alert labels (amtool config routes test --config.file=alertmanager.yml severity=critical), that no silence or inhibition rule applies (amtool silence query), and that the receiver credentials (Slack webhook, SMTP) are valid. group_wait, group_interval and repeat_interval delay notifications.
+
+PROMQL PITFALLS
+- rate() works only on counters and needs a range at least four times the scrape interval; use rate(http_requests_total[5m]).
+- Never apply rate() to a gauge; use deriv() or delta().
+- Use sum by (label) (rate(...)) to aggregate; applying rate after sum gives wrong results.
+- histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) computes a p95; keep the le label when aggregating.
+- A counter reset on restart is handled by rate() and increase(); absent(metric) alerts on a missing series.
+- Error ratio: sum(rate(http_requests_total{code=~"5.."}[5m])) / sum(rate(http_requests_total[5m])).
+
+USEFUL ALERT EXAMPLES
+Target down: up == 0 for 5m. Disk filling: predict_linear(node_filesystem_avail_bytes[6h], 24*3600) < 0.

@@ -1,0 +1,24 @@
+RUNBOOK: kubectl drain blocked by a PodDisruptionBudget
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+SYMPTOMS
+kubectl drain <node> repeats "Cannot evict pod as it would violate the pod's disruption budget" and never finishes.
+
+WHAT A PDB DOES
+A PodDisruptionBudget limits voluntary disruptions such as drains and cluster upgrades. It is defined with minAvailable or maxUnavailable. Voluntary evictions are refused when they would drop below the budget. Involuntary disruptions such as a node crash or an OOM kill are not blocked.
+
+CHECK
+kubectl get pdb -A shows ALLOWED DISRUPTIONS. If it is 0, evictions are blocked. kubectl describe pdb <name> -n <ns> shows the current and desired healthy pods.
+
+COMMON CAUSES
+- minAvailable equals the number of replicas (for example minAvailable: 1 on a Deployment with 1 replica), so no pod may ever be evicted.
+- Pods are not Ready, so the healthy count is already below the budget.
+- The PDB selector matches pods of a workload that is scaled to 1.
+
+FIXES
+- Increase replicas so at least one pod can be evicted while the budget still holds.
+- Use maxUnavailable: 1 instead of a minAvailable that equals the replica count.
+- Temporarily relax the PDB for planned maintenance, then restore it. Deleting or editing a PDB is a change that needs approval.
+
+DRAIN FLAGS
+kubectl drain <node> --ignore-daemonsets --delete-emptydir-data evicts pods but skips DaemonSet pods and accepts loss of emptyDir data. Pods not managed by a controller need --force and are not recreated. kubectl cordon <node> only marks the node unschedulable without evicting anything. kubectl uncordon <node> makes it schedulable again.

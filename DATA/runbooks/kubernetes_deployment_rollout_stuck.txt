@@ -1,0 +1,26 @@
+RUNBOOK: Deployment rollout stuck (ProgressDeadlineExceeded)
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+SYMPTOMS
+kubectl rollout status deployment/<name> -n <ns> hangs or prints "Waiting for deployment rollout to finish: 1 out of 3 new replicas have been updated". After the deadline the Deployment condition Progressing becomes False with reason ProgressDeadlineExceeded.
+
+PROGRESS DEADLINE
+spec.progressDeadlineSeconds defaults to 600 seconds. Kubernetes does not roll back automatically when it is exceeded; it only reports the condition. The old ReplicaSet keeps serving while the new pods are not Ready.
+
+ROLLING UPDATE SETTINGS
+strategy.rollingUpdate.maxSurge and maxUnavailable both default to 25%. With 4 replicas this allows 1 extra pod and 1 unavailable pod. Setting maxUnavailable: 0 keeps full capacity but needs spare node capacity for the surge pods.
+
+TRIAGE
+1. kubectl rollout status deployment/<name> -n <ns>.
+2. kubectl get rs -n <ns> to compare the old and new ReplicaSets.
+3. kubectl describe pod <new-pod> -n <ns> and read Events (ImagePullBackOff, FailedScheduling, failing readiness probe).
+4. kubectl logs <new-pod> -n <ns> --previous when the container restarts.
+
+COMMON CAUSES
+- New pods never become Ready because the readiness probe path or port is wrong.
+- The image tag does not exist or registry credentials are missing.
+- Insufficient cluster resources for the surge pods.
+- A ResourceQuota blocks creating the new pods.
+
+ROLLBACK
+kubectl rollout undo deployment/<name> -n <ns> returns to the previous revision; add --to-revision=<n> for a specific one. kubectl rollout history deployment/<name> lists revisions, kept up to revisionHistoryLimit (default 10). A rollback changes cluster state, so treat it as a change.

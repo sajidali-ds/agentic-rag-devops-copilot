@@ -1,0 +1,21 @@
+RUNBOOK: DNS resolution failures on Linux hosts
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+RESULT TYPES
+- NXDOMAIN: the name does not exist (typo, wrong zone).
+- SERVFAIL: the resolver could not get an answer (broken upstream, DNSSEC failure).
+- timeout or "no servers could be reached": the resolver cannot be reached (firewall, wrong server, port 53 blocked).
+
+CHECK THE CONFIGURATION
+cat /etc/resolv.conf shows the nameserver, search and options lines. On systemd-resolved hosts it points to 127.0.0.53 and resolvectl status shows the real upstream servers per interface. The hosts: line in /etc/nsswitch.conf sets the lookup order (files dns).
+
+QUERY DIRECTLY
+dig example.com queries the configured resolver; dig @8.8.8.8 example.com bypasses it, which tells you whether the local resolver or the upstream is at fault. dig +trace follows the delegation from the root. getent hosts example.com uses the same path as applications (nsswitch and /etc/hosts), while nslookup and dig talk to DNS only.
+
+COMMON CAUSES
+- /etc/hosts overrides the name.
+- A wrong or unreachable DNS server after a VPN or DHCP change.
+- A long search domain list or high ndots makes lookups slow.
+- DNS over TCP is blocked: responses larger than the UDP size fall back to TCP port 53, so allow both UDP and TCP 53.
+- A stale cache: resolvectl flush-caches clears the systemd-resolved cache.
+- A recent change: old answers persist until the TTL expires.

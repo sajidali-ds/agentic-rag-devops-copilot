@@ -1,0 +1,21 @@
+RUNBOOK: Docker host out of disk space
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+SYMPTOMS
+"no space left on device" when pulling, building or writing logs; df -h shows the filesystem that holds /var/lib/docker is full.
+
+WHERE SPACE GOES
+docker system df shows the space used by images, containers, local volumes and build cache; docker system df -v lists the details. Data lives under /var/lib/docker (the overlay2 directory holds the image layers).
+
+SAFE CLEANUP LEVELS
+- docker container prune removes stopped containers.
+- docker image prune removes dangling images only; docker image prune -a removes all images not used by a container.
+- docker builder prune removes the build cache.
+- docker system prune removes stopped containers, unused networks, dangling images and build cache. It does NOT remove volumes unless --volumes is added.
+- docker volume prune and docker system prune --volumes delete the data of unused volumes permanently. This is destructive: confirm that no needed data is in those volumes first.
+
+LOG GROWTH
+The default json-file logging driver has no size limit, so container logs can fill the disk. Set "log-driver": "json-file" with "log-opts": {"max-size": "10m", "max-file": "3"} in /etc/docker/daemon.json and restart the daemon; existing containers must be recreated to pick it up. Find large logs with du -sh /var/lib/docker/containers/*/*-json.log.
+
+VERIFY
+Re-run docker system df and df -h after cleanup. Never delete files under /var/lib/docker manually; use docker commands.

@@ -1,0 +1,24 @@
+RUNBOOK: Ingress returns 502, 503, 504, 404 or 413
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+STATUS CODES
+- 404 from the ingress controller: no rule matches the host or path, or the wrong ingressClassName so the controller ignored the Ingress.
+- 502 Bad Gateway: the controller reached the backend but got an invalid response or the connection was reset; often the app crashed or speaks a different protocol (HTTP vs HTTPS).
+- 503 Service Temporarily Unavailable: the Service has no ready endpoints.
+- 504 Gateway Timeout: the backend did not answer within the proxy timeout.
+- 413 Request Entity Too Large: the request body exceeds the proxy limit.
+
+TRIAGE
+1. kubectl get ingress -n <ns> and kubectl describe ingress <name> -n <ns> for the address, rules and events.
+2. kubectl get endpoints <svc> -n <ns>: empty endpoints explain a 503.
+3. Test the Service directly from a pod with curl http://<svc>.<ns>:<port>/ to separate application problems from ingress problems.
+4. The logs of the ingress controller pods show the upstream error.
+
+INGRESS-NGINX DEFAULTS
+proxy-read-timeout and proxy-send-timeout default to 60 seconds, so requests that run longer return 504. Raise them with the annotations nginx.ingress.kubernetes.io/proxy-read-timeout and nginx.ingress.kubernetes.io/proxy-send-timeout. The default client body size is 1m; raise it with nginx.ingress.kubernetes.io/proxy-body-size to fix 413 errors.
+
+BACKEND PROTOCOL
+For an HTTPS backend set nginx.ingress.kubernetes.io/backend-protocol: "HTTPS". Otherwise the controller sends plain HTTP and the backend resets the connection, which often shows as 502.
+
+INGRESS CLASS
+Check that spec.ingressClassName matches an existing IngressClass: kubectl get ingressclass.

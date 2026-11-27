@@ -1,0 +1,20 @@
+RUNBOOK: SLOs, error budgets and burn-rate alerting
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+DEFINITIONS
+An SLI is a measured ratio of good events to valid events, such as successful requests divided by all requests. An SLO is the target for the SLI over a window, for example 99.9 percent over 30 days. The error budget is 1 minus the SLO.
+
+ERROR BUDGET MATHS
+A 99.9 percent SLO over 30 days allows 0.1 percent bad time, about 43.2 minutes of full downtime (30 x 24 x 60 x 0.001). A 99.99 percent SLO allows about 4.3 minutes per 30 days. A 99 percent SLO allows about 7.2 hours.
+
+BURN RATE
+Burn rate is the observed error rate divided by the error budget rate. A burn rate of 1 uses exactly the whole budget over the window. A burn rate of 14.4 sustained for 1 hour consumes 2 percent of a 30-day budget, and a burn rate of 6 for 6 hours consumes 5 percent.
+
+MULTIWINDOW ALERTS
+A common setup pairs a long and a short window so alerts fire fast but reset quickly: page when burn rate is above 14.4 over both 1 hour and 5 minutes; page when above 6 over 6 hours and 30 minutes; open a ticket when above 1 over 3 days. This reduces false pages and still catches slow burns.
+
+ACTING ON THE BUDGET
+When the budget is nearly exhausted, slow or freeze risky releases and spend effort on reliability work. Alert on symptoms users feel (error rate, latency) instead of causes such as CPU use.
+
+LATENCY SLOS
+Use a threshold, for example 95 percent of requests under 300 ms, measured from histogram buckets; make sure a bucket boundary exists at the threshold.

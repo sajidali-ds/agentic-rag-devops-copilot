@@ -1,0 +1,23 @@
+RUNBOOK: Disk full, inodes exhausted and deleted-but-open files
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+SYMPTOMS
+"No space left on device" while df -h still shows free space usually means the inodes are exhausted. df -h at 100 percent means the blocks are used.
+
+CHECK BLOCKS AND INODES
+df -h shows block usage per filesystem; df -i shows inode usage. Millions of tiny files (session files, mail queues, cache directories) exhaust inodes.
+
+FIND LARGE DIRECTORIES
+du -xh --max-depth=1 / 2>/dev/null | sort -h | tail finds the big top-level directories; -x stays on one filesystem. Repeat inside the largest directory. find / -xdev -type f -size +500M lists large files. For inode hogs run: for d in /var/*; do echo "$d $(find "$d" -xdev | wc -l)"; done.
+
+DELETED BUT STILL OPEN
+If df shows a full disk but du does not account for it, a process may hold a deleted file open. lsof +L1 lists open files with a link count of zero. The space is released only when the process closes the file or restarts; truncating the file with : > /path while it still exists avoids the problem.
+
+LOGS
+journalctl --disk-usage shows the journal size; journalctl --vacuum-size=500M or --vacuum-time=7d shrinks it. Configure rotation with logrotate (/etc/logrotate.d/) and SystemMaxUse in /etc/systemd/journald.conf.
+
+RESERVED BLOCKS
+ext4 reserves 5 percent of the blocks for root by default, so non-root users can see "full" at 95 percent. tune2fs -m changes the reservation.
+
+CAUTION
+Deleting files is irreversible. Confirm what a file is before removing it and never delete database or application data to free space.

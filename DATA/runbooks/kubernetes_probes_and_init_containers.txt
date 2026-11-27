@@ -1,0 +1,24 @@
+RUNBOOK: Probe failures and init containers
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+PROBE TYPES
+- livenessProbe: a failure makes the kubelet restart the container.
+- readinessProbe: a failure removes the pod from Service endpoints but does not restart it.
+- startupProbe: disables liveness and readiness checks until it succeeds, protecting slow-starting apps.
+
+PROBE FIELDS
+Defaults are periodSeconds 10, timeoutSeconds 1, failureThreshold 3 and successThreshold 1. A one-second timeout is a common cause of false failures on busy apps. The container is restarted after failureThreshold consecutive liveness failures.
+
+SYMPTOMS
+Events show "Liveness probe failed: HTTP probe failed with statuscode: 500" or "Readiness probe failed: connection refused". Frequent restarts with exit code 137 or 143 plus liveness events point to a probe that is too strict.
+
+FIXES
+- Add a startupProbe with a generous failureThreshold x periodSeconds for slow starts.
+- Raise timeoutSeconds, and do not make liveness depend on external dependencies such as a database; a dependency outage would restart every pod.
+- Use the correct port and path; the probe runs from the kubelet on the node, so the app must listen on the pod IP, not only on localhost.
+
+INIT CONTAINERS
+Init containers run one at a time before the app containers and each must finish successfully. Pod status Init:0/2 means the first of two is still running; Init:Error or Init:CrashLoopBackOff means one failed. Read its logs with kubectl logs <pod> -c <init-container-name> -n <ns>.
+
+COMMON INIT PROBLEMS
+An init container that waits for a service that never becomes ready keeps the pod in Init forever. Add a timeout and check the endpoints of that dependency.

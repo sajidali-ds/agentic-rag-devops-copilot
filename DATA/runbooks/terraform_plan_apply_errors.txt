@@ -1,0 +1,23 @@
+RUNBOOK: Terraform plan and apply errors
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+INIT AND PROVIDER ERRORS
+"Failed to query available provider packages" or "no available releases match the given constraints" means the version constraint in required_providers cannot be met or the registry is unreachable; run terraform init -upgrade after fixing the constraint. The .terraform.lock.hcl file pins provider checksums; a checksum mismatch on another platform needs terraform providers lock -platform=linux_amd64 -platform=darwin_arm64.
+
+DEPENDENCY CYCLE
+"Error: Cycle" means resources reference each other. Break it by removing one reference, using a separate resource (for example a security group rule instead of inline rules), or restructuring. terraform graph shows the dependencies.
+
+ACCESS AND CREDENTIAL ERRORS
+"AccessDenied", "UnauthorizedOperation" or 403 mean the credentials lack the permission; read the denied action in the error and extend the IAM policy. "No valid credential sources found" means no credentials are available to the provider: set AWS_PROFILE or the access variables, or fix the assumed role. Never commit credentials; use environment variables or workload identity.
+
+ALREADY EXISTS
+"AlreadyExists" or "EntityAlreadyExists" on apply means the object exists outside state. Import it with terraform import or rename it in the configuration.
+
+PLAN SHOWS UNEXPECTED DESTROY OR REPLACE
+"forces replacement" in the plan marks an attribute that cannot change in place. Read the plan carefully before applying and protect important resources with lifecycle { prevent_destroy = true }. Use lifecycle ignore_changes for attributes that another system manages.
+
+COUNT AND FOR_EACH
+"The for_each value depends on resource attributes that cannot be determined until apply" means keys must be known at plan time; use static keys or apply the dependency first with -target as a last resort.
+
+SAFE WORKFLOW
+Save the plan with terraform plan -out=tfplan and apply exactly that file with terraform apply tfplan. Run terraform validate and terraform fmt -check in CI.

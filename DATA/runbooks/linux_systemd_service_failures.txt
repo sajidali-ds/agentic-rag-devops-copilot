@@ -1,0 +1,21 @@
+RUNBOOK: systemd service fails to start or keeps restarting
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+FIRST COMMANDS
+systemctl status <unit> shows the state, main PID, exit status and the last log lines. journalctl -u <unit> -b --no-pager shows its logs for this boot; add -f to follow or --since "10 min ago". systemctl --failed lists failed units.
+
+STATUS TEXT
+- "Main process exited, code=exited, status=1/FAILURE": the program returned an error; read its logs.
+- status=203/EXEC: systemd could not execute ExecStart because of a wrong path, a missing execute permission or a bad interpreter line.
+- status=217/USER: the User= setting names a user that does not exist.
+- "start-limit-hit" or "Start request repeated too quickly": too many restarts inside StartLimitIntervalSec (default 10 s) with StartLimitBurst (default 5). Fix the cause, then run systemctl reset-failed <unit> and start it again.
+- "Failed with result 'timeout'": start or stop took longer than TimeoutStartSec (default 90 s).
+
+UNIT FILE CHANGES
+After editing a unit file run systemctl daemon-reload and then restart the unit. systemctl cat <unit> shows the effective file including drop-ins; use systemctl edit <unit> to create an override instead of editing vendor files. systemd-analyze verify <unit-file> checks the syntax.
+
+RESTART BEHAVIOUR
+Restart=on-failure restarts after a non-zero exit or a signal; Restart=always restarts every time. RestartSec sets the delay (default 100 ms).
+
+DEPENDENCIES
+After= controls ordering while Requires= and Wants= control dependency. systemctl list-dependencies <unit> shows them. A unit that needs the network should use After=network-online.target and Wants=network-online.target.

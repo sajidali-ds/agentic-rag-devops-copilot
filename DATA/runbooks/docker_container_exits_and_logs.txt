@@ -1,0 +1,27 @@
+RUNBOOK: Docker container exits immediately or keeps restarting
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+FIRST LOOK
+docker ps -a lists stopped containers with their exit status. docker logs <container> --tail 100 shows the output and docker logs -f follows it. docker inspect <container> --format '{{.State.ExitCode}} {{.State.OOMKilled}} {{.State.Error}}' shows why it stopped.
+
+WHY CONTAINERS EXIT
+A container lives as long as its main process (PID 1). When that process ends or the command finishes, the container stops. A shell that starts a background daemon and then exits stops the container, so run the service in the foreground.
+
+EXIT CODES
+- 0: the process finished normally.
+- 1: application error.
+- 125: docker run itself failed (for example a bad flag).
+- 126: the command cannot be executed.
+- 127: command not found in the image.
+- 137: SIGKILL, often an OOM kill (check OOMKilled true) or docker kill.
+- 139: segmentation fault.
+- 143: SIGTERM from docker stop.
+
+RESTART POLICIES
+--restart no (default), on-failure[:max], always and unless-stopped. always restarts even after a clean exit; unless-stopped does the same but does not restart containers that were stopped manually before a daemon restart. A crash loop shows STATUS "Restarting (1) 5 seconds ago".
+
+DEBUG
+Override the entrypoint to inspect an image: docker run --rm -it --entrypoint sh <image>. docker exec -it <container> sh opens a shell in a running container. docker events and journalctl -u docker show daemon-level problems.
+
+MEMORY
+docker stats shows live CPU and memory per container. A memory limit set with --memory causes OOM kills when it is exceeded.

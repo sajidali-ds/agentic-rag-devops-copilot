@@ -1,0 +1,26 @@
+RUNBOOK: Docker networking, published ports and name resolution
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+PORT ALREADY ALLOCATED
+"Bind for 0.0.0.0:8080 failed: port is already allocated" means another container or host process already uses that host port. Find it with ss -ltnp | grep 8080 or docker ps --format '{{.Names}} {{.Ports}}', then change the host side of -p <host>:<container>.
+
+PUBLISHING
+-p 8080:80 maps host port 8080 to container port 80. -p 127.0.0.1:8080:80 binds only to localhost. EXPOSE in a Dockerfile documents a port but does not publish it.
+
+LOCALHOST INSIDE A CONTAINER
+localhost inside a container refers to the container itself, not to the host or another container. An app that listens on 127.0.0.1 inside the container is not reachable through a published port; bind it to 0.0.0.0.
+
+NAME RESOLUTION
+On a user-defined bridge network (docker network create <net>) containers resolve each other by name through Docker's embedded DNS. The default bridge network does not provide name resolution between containers. Docker Compose creates a user-defined network per project.
+
+REACHING THE HOST
+On Docker Desktop the name host.docker.internal resolves to the host. On Linux add --add-host=host.docker.internal:host-gateway to docker run.
+
+INSPECT
+docker network ls, docker network inspect <net> (shows connected containers and the subnet) and docker port <container>.
+
+FIREWALL
+Docker inserts its own iptables rules, so published ports can bypass ufw or firewalld INPUT rules. Restrict access by binding to 127.0.0.1 or by using the DOCKER-USER chain.
+
+SUBNET CONFLICTS
+The default bridge uses 172.17.0.0/16. If it overlaps with a corporate VPN range, change "bip" in /etc/docker/daemon.json.

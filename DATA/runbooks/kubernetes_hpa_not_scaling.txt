@@ -1,0 +1,25 @@
+RUNBOOK: HorizontalPodAutoscaler not scaling
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+SYMPTOMS
+kubectl get hpa shows TARGETS <unknown>/50%, or replicas stay at the minimum although load is high, or replicas do not scale down.
+
+HOW THE HPA DECIDES
+Every 15 seconds (the controller sync period) the HPA computes desiredReplicas = ceil(currentReplicas * currentMetricValue / targetMetricValue). For CPU, utilization is the average pod usage divided by the pod CPU REQUESTS, not the limits. Changes within a 10 percent tolerance are ignored.
+
+UNKNOWN TARGETS
+- metrics-server is not installed or not healthy: kubectl top pods fails with "Metrics API not available". Check kubectl get apiservice v1beta1.metrics.k8s.io and the metrics-server pod logs.
+- Pods have no CPU request, so utilization cannot be computed. Every container needs resources.requests.cpu.
+- Newly started pods report no metrics for a short time.
+
+EVENTS
+kubectl describe hpa <name> -n <ns> shows the conditions AbleToScale, ScalingActive and ScalingLimited and events such as FailedGetResourceMetric.
+
+LIMITS
+ScalingLimited True means the desired replicas hit minReplicas or maxReplicas. Raise maxReplicas if more capacity is needed; the cluster must also have node capacity or a cluster autoscaler for the new pods, otherwise they stay Pending.
+
+SCALE DOWN DELAY
+By default scale down uses a stabilization window of 300 seconds, so the HPA waits 5 minutes of lower recommendations before removing replicas. Tune it with spec.behavior.scaleDown.stabilizationWindowSeconds.
+
+OWNERSHIP
+Do not combine an HPA with manual replica changes on the Deployment; the HPA owns the replica count. Remove spec.replicas from manifests managed by GitOps when an HPA is used.

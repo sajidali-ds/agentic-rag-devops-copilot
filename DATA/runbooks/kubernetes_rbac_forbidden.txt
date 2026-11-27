@@ -1,0 +1,27 @@
+RUNBOOK: RBAC Forbidden errors
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+READING THE ERROR
+Error from server (Forbidden): pods is forbidden: User "alice" cannot list resource "pods" in API group "" in the namespace "prod". The message names the subject (user or service account), the verb, the resource, the API group and the namespace.
+
+CHECK PERMISSIONS
+- kubectl auth can-i list pods -n prod checks yourself.
+- kubectl auth can-i list pods -n prod --as alice checks another user (needs impersonation rights).
+- For a service account use --as system:serviceaccount:<namespace>:<serviceaccount-name>.
+- kubectl auth can-i --list -n prod shows everything allowed.
+
+FIND THE BINDINGS
+kubectl get rolebinding,clusterrolebinding -A -o wide and look for the subject. A Role grants permissions inside one namespace; a ClusterRole is cluster-wide or can be reused. A RoleBinding grants a Role or ClusterRole inside one namespace; a ClusterRoleBinding grants it cluster-wide.
+
+COMMON MISTAKES
+- The binding was created in the wrong namespace.
+- Wrong subject kind or namespace for a ServiceAccount subject.
+- The apiGroup is missing in the rule (deployments live in apiGroup "apps", pods in the core group "").
+- Subresources need their own rule: pods/log, pods/exec.
+- RBAC is additive: there is no deny rule, permissions can only be added.
+
+LEAST PRIVILEGE
+Avoid cluster-admin for applications. Grant only the verbs and resources needed. Granting permissions is a state-changing operation that needs review.
+
+PODS AND TOKENS
+A pod uses the service account in spec.serviceAccountName (default is the namespace's "default" account). If an application gets Forbidden, check which account it really runs as with kubectl get pod <pod> -o jsonpath='{.spec.serviceAccountName}'.

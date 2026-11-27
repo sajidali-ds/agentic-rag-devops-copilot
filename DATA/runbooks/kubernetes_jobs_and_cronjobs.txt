@@ -1,0 +1,25 @@
+RUNBOOK: Job and CronJob failures
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+JOB BASICS
+A Job runs pods until the required number of completions succeed. restartPolicy must be Never or OnFailure (Always is not allowed). spec.backoffLimit defaults to 6 retries with exponential back-off before the Job is marked Failed with reason BackoffLimitExceeded.
+
+LIMITS
+spec.activeDeadlineSeconds caps the total runtime of the Job; when exceeded the Job fails with DeadlineExceeded and running pods are terminated. spec.ttlSecondsAfterFinished deletes finished Jobs automatically.
+
+DEBUG A JOB
+kubectl describe job <job> -n <ns>, kubectl get pods -l job-name=<job> -n <ns> and kubectl logs <pod> -n <ns>. Failed pods are kept, so their logs stay readable until the Job is deleted.
+
+CRONJOB NOT RUNNING
+- spec.suspend: true stops scheduling. kubectl get cronjob shows SUSPEND.
+- Invalid schedule: it uses five-field cron syntax in the controller's time zone unless spec.timeZone is set.
+- startingDeadlineSeconds too small: a missed run is skipped. If more than 100 schedules are missed the CronJob stops with "Cannot determine if job needs to be started".
+
+CONCURRENCY
+concurrencyPolicy controls overlap: Allow (default) lets runs overlap, Forbid skips the new run while the previous one is still running, Replace cancels the running one and starts the new one.
+
+HISTORY
+successfulJobsHistoryLimit defaults to 3 and failedJobsHistoryLimit defaults to 1. Increase failedJobsHistoryLimit to keep more failed runs for debugging.
+
+IDEMPOTENCY
+Jobs can run more than once in rare cases, so job code should be idempotent.

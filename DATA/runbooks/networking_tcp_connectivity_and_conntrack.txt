@@ -1,0 +1,25 @@
+RUNBOOK: TCP connectivity, listening ports and conntrack exhaustion
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+IS ANYONE LISTENING
+ss -ltnp lists listening TCP sockets with the owning process; ss -s summarises the socket states. A service bound to 127.0.0.1 is not reachable from other hosts; it must listen on 0.0.0.0 or on the interface address.
+
+REACHABILITY TESTS
+- nc -zv <host> <port> tests a TCP connect.
+- curl -v http://<host>:<port>/ shows the DNS, connect, TLS and HTTP stages with timings.
+- traceroute <host> or mtr <host> shows where packets stop.
+
+REFUSED OR TIMEOUT
+Connection refused means the host answered with a reset: nothing listens or a firewall rejects the connection. A timeout means packets are silently dropped (firewall DROP, security group, route problem) or the host is down.
+
+FIREWALL
+iptables -S or nft list ruleset show the host rules; cloud security groups and network ACLs also apply and are checked outside the host.
+
+CONNTRACK TABLE FULL
+dmesg shows "nf_conntrack: table full, dropping packet" on busy NAT or Kubernetes nodes; new connections then fail intermittently. Compare cat /proc/sys/net/netfilter/nf_conntrack_count with nf_conntrack_max. Raising nf_conntrack_max with sysctl is the usual mitigation; also reduce short-lived connections.
+
+TIME_WAIT AND EPHEMERAL PORTS
+Many sockets in TIME_WAIT are normal for busy clients. "Cannot assign requested address" means the ephemeral ports are exhausted; the range is net.ipv4.ip_local_port_range (default 32768 to 60999). Reuse connections with keep-alive.
+
+RETRANSMITS
+netstat -s or ss -ti show retransmissions that point to packet loss or congestion.

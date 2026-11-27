@@ -1,0 +1,20 @@
+RUNBOOK: CIDR overlap and subnet planning for clusters and VPNs
+NOTE: SYNTHETIC runbook generated for this project's evaluation corpus from general operational knowledge (not from a real incident). Verify details against your platform/version before acting in production.
+
+WHY OVERLAP BREAKS ROUTING
+If the pod, service or node network overlaps with a corporate network or VPN range, traffic to the overlapping addresses is routed to the wrong place and some destinations become unreachable. Plan non-overlapping ranges before creating a cluster; changing the pod CIDR later usually means rebuilding.
+
+DEFAULTS TO KNOW
+kubeadm defaults the service CIDR to 10.96.0.0/12. Flannel commonly uses 10.244.0.0/16 for pods and Calico uses 192.168.0.0/16 as its default pod pool. Docker's default bridge is 172.17.0.0/16. The private ranges of RFC 1918 are 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16.
+
+SUBNET MATHS
+A /N IPv4 network has 2^(32-N) addresses. A /24 has 256 addresses and 254 usable hosts, a /16 has 65,536, a /20 has 4,096 and a /28 has 16. Usable hosts are the total minus the network and broadcast addresses. Two CIDRs overlap when one contains the other or they share any address range.
+
+CLOUD RESERVATIONS
+AWS reserves 5 addresses in every VPC subnet (network, router, DNS, future use and broadcast), so a /24 subnet gives 251 usable addresses. Other clouds also reserve addresses.
+
+POD CIDR PER NODE
+With a cluster pod CIDR of 10.244.0.0/16 and a per-node mask of /24, each node gets a /24 (254 pod IPs), which allows at most 256 nodes. The kubelet default maxPods is 110.
+
+CHECK
+Compare ranges with the cidr_overlap tool or with python3 -c "import ipaddress as i; print(i.ip_network('10.0.0.0/8').overlaps(i.ip_network('10.244.0.0/16')))". Review ip route on the nodes after any VPN is connected.
